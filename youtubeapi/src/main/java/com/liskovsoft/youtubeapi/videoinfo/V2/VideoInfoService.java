@@ -143,7 +143,7 @@ public class VideoInfoService extends VideoInfoServiceBase {
         }
 
         Log.d(TAG, "Video info %s %s: status=%s, unplayable=%s, formats=%s (no url: %s), max=%sp%s, sabr=%s",
-                client, videoId, result.getPlayabilityStatus(), result.isUnplayable(), withUrl, broken, maxHeight, maxFps,
+                client, videoId, result.getPlayabilityStatusName(), result.isUnplayable(), withUrl, broken, maxHeight, maxFps,
                 result.getServerAbrStreamingUrl() != null);
     }
 
