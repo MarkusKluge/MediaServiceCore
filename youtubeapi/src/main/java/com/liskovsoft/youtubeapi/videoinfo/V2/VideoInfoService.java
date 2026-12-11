@@ -228,7 +228,7 @@ public class VideoInfoService extends VideoInfoServiceBase {
                 new Thread(() -> {
                     try {
                         VideoInfo webInfo = getVideoInfoReal(AppClient.WEB_DUMMY, videoId, clickTrackingParams);
-                        if (webInfo != null) {
+                        if (webInfo != null && webInfo.getTranslationLanguages() != null && !webInfo.getTranslationLanguages().isEmpty()) {
                             mCachedTranslationLanguages = webInfo.getTranslationLanguages();
                         }
                     } catch (Exception e) {
