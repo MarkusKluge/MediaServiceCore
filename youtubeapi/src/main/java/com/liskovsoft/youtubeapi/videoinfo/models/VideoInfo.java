@@ -396,6 +396,11 @@ public class VideoInfo {
         return Helpers.toString(ServiceHelper.createInfo(mPlayabilityReason, mPlayabilityDescription));
     }
 
+    /** LOCAL: e.g. OK, LOGIN_REQUIRED or UNPLAYABLE, for the log line in VideoInfoService (removed upstream) */
+    public String getPlayabilityStatusName() {
+        return mPlayabilityStatus;
+    }
+
     public String getStoryboardSpec() {
         return mStoryboardSpec;
     }

@@ -53,7 +53,9 @@ public class VideoInfoService extends VideoInfoServiceBase {
 
         mUseAuth = mIsRestrictedVideosAllowed;
 
+        long t0 = System.currentTimeMillis(); // LOCAL: timing diagnostics
         VideoInfo result = getVideoInfoWithRentFix(client, videoId, clickTrackingParams);
+        Log.d(TAG, "Timing %s: player request %d ms", client, System.currentTimeMillis() - t0);
 
         if (result == null) {
             Log.e(TAG, "Can't get video info. videoId: %s", videoId);
@@ -68,9 +70,13 @@ public class VideoInfoService extends VideoInfoServiceBase {
             }
         }
 
+        long t1 = System.currentTimeMillis();
         applyFixesIfNeeded(result, videoId, clickTrackingParams);
+        Log.d(TAG, "Timing %s: fixes %d ms", client, System.currentTimeMillis() - t1);
+        t1 = System.currentTimeMillis();
 
         transformFormats(result);
+        Log.d(TAG, "Timing %s: transform formats %d ms", client, System.currentTimeMillis() - t1);
 
         return result;
     }
@@ -119,7 +125,36 @@ public class VideoInfoService extends VideoInfoServiceBase {
             result.setClient(client);
         }
 
+        logFormatSummary(client, videoId, result);
+
         return result;
+    }
+
+    private static void logFormatSummary(AppClient client, String videoId, VideoInfo result) {
+        if (result == null) {
+            Log.d(TAG, "Video info %s %s: no response", client, videoId);
+            return;
+        }
+
+        int withUrl = 0, broken = 0, maxHeight = 0, maxFps = 0;
+
+        if (result.getAdaptiveFormats() != null) {
+            for (com.liskovsoft.youtubeapi.videoinfo.models.formats.AdaptiveVideoFormat format : result.getAdaptiveFormats()) {
+                if (format.isBroken()) {
+                    broken++;
+                    continue;
+                }
+                withUrl++;
+                if (format.getHeight() > maxHeight) {
+                    maxHeight = format.getHeight();
+                    maxFps = format.getFps();
+                }
+            }
+        }
+
+        Log.d(TAG, "Video info %s %s: status=%s, unplayable=%s, formats=%s (no url: %s), max=%sp%s, sabr=%s",
+                client, videoId, result.getPlayabilityStatusName(), result.isUnplayable(), withUrl, broken, maxHeight, maxFps,
+                result.getServerAbrStreamingUrl() != null);
     }
 
     private VideoInfo getVideoInfo(AppClient client, String videoInfoQuery) {
