@@ -25,7 +25,7 @@ public class VideoDetails {
     @JsonPath("$.isLiveContent")
     private boolean mIsLiveContent;
     @JsonPath("$.isLiveDvrEnabled")
-    private boolean mIsLiveDvrEnabled;
+    private Boolean mIsLiveDvrEnabled;
     @JsonPath("$.isOwnerViewing")
     private boolean mIsOwnerViewing;
     @JsonPath("$.thumbnail.thumbnails[*]")
@@ -61,8 +61,11 @@ public class VideoDetails {
         return mAuthor;
     }
 
-    public boolean isLiveDvrEnabled() {
-        return mIsLiveDvrEnabled;
+    /**
+     * Live translation
+     */
+    public boolean isLive() {
+        return mIsLive;
     }
 
     /**
@@ -72,11 +75,8 @@ public class VideoDetails {
         return mIsLiveContent;
     }
 
-    /**
-     * Live translation
-     */
-    public boolean isLive() {
-        return mIsLive;
+    public boolean isLiveDvrDisabled() {
+        return mIsLive && Boolean.FALSE.equals(mIsLiveDvrEnabled);
     }
 
     /**
