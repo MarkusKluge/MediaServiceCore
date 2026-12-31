@@ -29,8 +29,8 @@ public class VideoInfoService extends VideoInfoServiceBase {
     private static VideoInfoService sInstance;
     private final VideoInfoApi mVideoInfoApi;
     private boolean mUseAuth;
-    private volatile List<TranslationLanguage> mCachedTranslationLanguages;
-    private boolean mTranslationLanguagesFetched;
+    private List<TranslationLanguage> mCachedTranslationLanguages;
+    private int mTranslationLanguagesAttempts;
     private boolean mIsRestrictedVideosAllowed = true;
 
     private VideoInfoService() {
@@ -53,9 +53,7 @@ public class VideoInfoService extends VideoInfoServiceBase {
 
         mUseAuth = mIsRestrictedVideosAllowed;
 
-        long t0 = System.currentTimeMillis(); // LOCAL: timing diagnostics
         VideoInfo result = getVideoInfoWithRentFix(client, videoId, clickTrackingParams);
-        Log.d(TAG, "Timing %s: player request %d ms", client, System.currentTimeMillis() - t0);
 
         if (result == null) {
             Log.e(TAG, "Can't get video info. videoId: %s", videoId);
@@ -70,13 +68,9 @@ public class VideoInfoService extends VideoInfoServiceBase {
             }
         }
 
-        long t1 = System.currentTimeMillis();
         applyFixesIfNeeded(result, videoId, clickTrackingParams);
-        Log.d(TAG, "Timing %s: fixes %d ms", client, System.currentTimeMillis() - t1);
-        t1 = System.currentTimeMillis();
 
         transformFormats(result);
-        Log.d(TAG, "Timing %s: transform formats %d ms", client, System.currentTimeMillis() - t1);
 
         return result;
     }
@@ -125,36 +119,7 @@ public class VideoInfoService extends VideoInfoServiceBase {
             result.setClient(client);
         }
 
-        logFormatSummary(client, videoId, result);
-
         return result;
-    }
-
-    private static void logFormatSummary(AppClient client, String videoId, VideoInfo result) {
-        if (result == null) {
-            Log.d(TAG, "Video info %s %s: no response", client, videoId);
-            return;
-        }
-
-        int withUrl = 0, broken = 0, maxHeight = 0, maxFps = 0;
-
-        if (result.getAdaptiveFormats() != null) {
-            for (com.liskovsoft.youtubeapi.videoinfo.models.formats.AdaptiveVideoFormat format : result.getAdaptiveFormats()) {
-                if (format.isBroken()) {
-                    broken++;
-                    continue;
-                }
-                withUrl++;
-                if (format.getHeight() > maxHeight) {
-                    maxHeight = format.getHeight();
-                    maxFps = format.getFps();
-                }
-            }
-        }
-
-        Log.d(TAG, "Video info %s %s: status=%s, unplayable=%s, formats=%s (no url: %s), max=%sp%s, sabr=%s",
-                client, videoId, result.getPlayabilityStatusName(), result.isUnplayable(), withUrl, broken, maxHeight, maxFps,
-                result.getServerAbrStreamingUrl() != null);
     }
 
     private VideoInfo getVideoInfo(AppClient client, String videoInfoQuery) {
@@ -234,21 +199,21 @@ public class VideoInfoService extends VideoInfoServiceBase {
         if (needMoreSubtitles(result)) {
             Log.d(TAG, "Enable full list of auto generated subtitles...");
 
-            // LOCAL: once per session and in the background. The list was re-fetched before every video whenever
-            // it had less than 100 entries, blocking the start (0.5 s, up to 5.7 s on the first video of a session).
-            // WEB_DUMMY never uses auth, so mUseAuth isn't touched. The first video gets the short list.
-            if (!mTranslationLanguagesFetched) {
-                mTranslationLanguagesFetched = true;
-                new Thread(() -> {
-                    try {
-                        VideoInfo webInfo = getVideoInfoReal(AppClient.WEB_DUMMY, videoId, clickTrackingParams);
-                        if (webInfo != null && webInfo.getTranslationLanguages() != null && !webInfo.getTranslationLanguages().isEmpty()) {
-                            mCachedTranslationLanguages = webInfo.getTranslationLanguages();
-                        }
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
-                }, "TranslationLanguages").start();
+            // The translation languages list is global (same for every video), so fetch it once per session.
+            // Previously a full extra WEB video info request ran before EVERY video whenever the list had < 100
+            // entries, adding seconds to playback start on low-end devices.
+            if (mCachedTranslationLanguages == null && mTranslationLanguagesAttempts < 2) {
+                mTranslationLanguagesAttempts++;
+                mUseAuth = false;
+                VideoInfo webInfo = null;
+                try {
+                    webInfo = getVideoInfoReal(AppClient.WEB_DUMMY, videoId, clickTrackingParams);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+                if (webInfo != null && webInfo.getTranslationLanguages() != null && !webInfo.getTranslationLanguages().isEmpty()) {
+                    mCachedTranslationLanguages = webInfo.getTranslationLanguages();
+                }
             }
 
             if (mCachedTranslationLanguages != null) {

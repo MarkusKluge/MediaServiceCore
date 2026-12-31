@@ -62,12 +62,9 @@ internal object FormatInfoWrapper {
                     mNextClient = null
                 }
 
-                val t0 = System.currentTimeMillis() // LOCAL: timing diagnostics
                 checkSigned()
-                val t1 = System.currentTimeMillis()
 
                 val formatInfo = firstPlayable(videoId, clickTrackingParams)
-                android.util.Log.d("FormatInfoWrapper", "Timing: checkSigned ${t1 - t0} ms, firstPlayable ${System.currentTimeMillis() - t1} ms")
 
                 mIsUnplayable = formatInfo?.isUnplayable ?: true
 
